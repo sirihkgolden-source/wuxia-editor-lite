@@ -136,8 +136,17 @@ function shadow(cx,cy,w,a){/* 貼地影封頂：唔跟物件圖闊放大，中�
  const al=Math.min(a==null?.15:a,.17);
  ctx.fillStyle='rgba(20,40,15,'+al+')';ctx.beginPath();
  ctx.ellipse(cx,cy+4*z,rx,ry,0,0,7);ctx.fill()}
+/* 物件按格仔定寬（單位=格，TW=96）：建築約2.2格、傢俬0.6-1.1格、人物68px約0.7格高，
+   唔再全部150-215px一刀切，籃桶燈籠唔會大過人物幾倍 */
+const OBJ_TILES={'building_waterside_pavilion':2.2,'building_farmhouse':2.2,'farm1':2.4,'wall_gate_moon_gate':1.9,
+ 'natural_landmark_cave':2.0,'plant_ornament_rockery':1.25,'furniture_lantern_stand':.45,'plant_ornament_bamboo':.6,
+ 'plant_ornament_stone_lion':.75,'furniture_round_table_stools':1.05,'plant_ornament_mushroom_cluster':.55,
+ 'furniture_altar_table':1.05,'plant_ornament_stone_lantern':.45,'furniture_long_dining_table':1.15,
+ 'furniture_bench':.95,'furniture_barrel_stack':.75,'furniture_bookshelf':.85,'furniture_tea_table':.9,
+ 'furniture_kitchen_stove':.95,'furniture_basket_stack':.6,'furniture_folding_screen':1.05,'plant_ornament_grass_clump':.55};
+function objTiles(k){for(const t in OBJ_TILES)if(k.indexOf(t)>=0)return OBJ_TILES[t];return 1}
 function drawObj(k,x,y,alpha,scale){const im=imgs[k];if(!im||!im.complete||!im.width)return;
- const[cx,cy]=iso(x+.5,y+.5);const w=(im.width>300?215:150)*cam.z*(scale||1),h=w*im.height/im.width;
+ const[cx,cy]=iso(x+.5,y+.5);const w=objTiles(k)*TW*cam.z*(scale||1),h=w*im.height/im.width;
  ctx.save();ctx.globalAlpha=alpha==null?1:alpha;shadow(cx,cy,w*.62);
  ctx.drawImage(im,cx-w/2,cy-h+16*cam.z,w,h);ctx.restore()}
 const dollCells={};
