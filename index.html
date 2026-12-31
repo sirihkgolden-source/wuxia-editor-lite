@@ -127,7 +127,7 @@ function diamondPath(x,y,s){const[cx,cy]=iso(x+.5,y+.5);ctx.beginPath();ctx.move
 function speck(x,y){let h=(x*374761393+y*668265263)%97;ctx.fillStyle='rgba(255,255,220,.10)';
  for(let i=0;i<3;i++){h=(h*31+17)%97;const[cx,cy]=iso(x+.2+(h%60)/100,y+.2+((h*7)%60)/100);
   ctx.fillRect(cx,cy,2.2*cam.z,2.2*cam.z)}}
-function shadow(cx,cy,w){ctx.fillStyle='rgba(20,40,15,.30)';ctx.beginPath();
+function shadow(cx,cy,w,a){ctx.fillStyle='rgba(20,40,15,'+(a==null?.30:a)+')';ctx.beginPath();
  ctx.ellipse(cx,cy+4*cam.z,w/2,w/6,0,0,7);ctx.fill()}
 function drawObj(k,x,y,alpha,scale){const im=imgs[k];if(!im||!im.complete||!im.width)return;
  const[cx,cy]=iso(x+.5,y+.5);const w=(im.width>300?215:150)*cam.z*(scale||1),h=w*im.height/im.width;
@@ -140,10 +140,11 @@ function dollCell(d,dir,fr){const key=d+'/'+dir+'/'+fr;if(dollCells[key])return 
  c.getContext('2d').drawImage(im,fr*128,dir*128,128,128,0,0,128,128);
  return dollCells[key]=c}
 function drawDoll(d,dir,fr,x,y,label){const cell=dollCell(d,dir,fr);const[cx,cy]=iso(x+.5,y+.5);
- shadow(cx,cy,44*cam.z);
- if(cell)ctx.drawImage(cell,cx-34*cam.z,cy-80*cam.z,68*cam.z,68*cam.z);
+ shadow(cx,cy,40*cam.z,.20);
+ /* 腳底喺128格第125行：68px顯示時腳底=頂+66.4，頂放cy-62.4令腳底貼cy+4影中心，唔浮空 */
+ if(cell)ctx.drawImage(cell,cx-34*cam.z,cy-62.4*cam.z,68*cam.z,68*cam.z);
  ctx.font='600 '+(13*cam.z+3)+'px sans-serif';ctx.textAlign='center';
- const tw=ctx.measureText(label).width+16,ty=cy-100*cam.z;
+ const tw=ctx.measureText(label).width+16,ty=cy-82*cam.z;
  ctx.fillStyle='rgba(26,18,8,.72)';ctx.beginPath();ctx.roundRect(cx-tw/2,ty,tw,19,9);ctx.fill();
  ctx.strokeStyle='rgba(217,168,78,.8)';ctx.lineWidth=1;ctx.stroke();
  ctx.fillStyle='#ffe9b8';ctx.fillText(label,cx,ty+14)}
