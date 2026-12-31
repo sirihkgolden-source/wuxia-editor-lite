@@ -25,7 +25,7 @@ button:disabled{opacity:.38;cursor:default}
 .palhint{align-self:center;font-size:14px;opacity:.9;padding:0 6px;white-space:nowrap}
 #wrap{position:relative;flex:1;min-height:0;background:#4c7a3d}
 canvas{position:absolute;inset:0;display:block;touch-action:none}
-#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(20,30,10,.42) 100%),linear-gradient(180deg,rgba(255,240,200,.07),transparent 22%)}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(20,30,10,.26) 100%),linear-gradient(180deg,rgba(255,240,200,.07),transparent 22%)}
 #hud{position:absolute;top:10px;left:10px;background:linear-gradient(180deg,rgba(43,30,16,.9),rgba(26,18,8,.88));box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,233,184,.2);border:1px solid var(--line);border-radius:12px;padding:7px 12px;font-size:13px;pointer-events:none;backdrop-filter:blur(3px)}
 #zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 #zoom button{width:44px;height:44px;padding:0;font-size:19px;border-radius:50%;background:rgba(36,26,16,.88)}
@@ -71,6 +71,7 @@ for(const k in ASSETS){const i=new Image();i.onload=i.onerror=()=>{loaded++;cons
  document.getElementById('loadFill').style.width=p+'%';document.getElementById('loadPct').textContent='載入素材中… '+p+'%';
  if(loaded>=total){const L=document.getElementById('load');L.style.opacity=0;setTimeout(()=>L.remove(),550);draw()}};
  i.src=ASSETS[k];imgs[k]=i}
+setTimeout(()=>{const L=document.getElementById('load');if(L){L.style.opacity=0;setTimeout(()=>L.remove(),550)}},6000);/* 載入層保險：素材卡住都唔會留低黑橢圓遮圖 */
 if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
 const W=20,H=20,TW=96,TH=48;
 let map=load()||demo();
@@ -127,8 +128,13 @@ function diamondPath(x,y,s){const[cx,cy]=iso(x+.5,y+.5);ctx.beginPath();ctx.move
 function speck(x,y){let h=(x*374761393+y*668265263)%97;ctx.fillStyle='rgba(255,255,220,.10)';
  for(let i=0;i<3;i++){h=(h*31+17)%97;const[cx,cy]=iso(x+.2+(h%60)/100,y+.2+((h*7)%60)/100);
   ctx.fillRect(cx,cy,2.2*cam.z,2.2*cam.z)}}
-function shadow(cx,cy,w,a){ctx.fillStyle='rgba(20,40,15,'+(a==null?.30:a)+')';ctx.beginPath();
- ctx.ellipse(cx,cy+4*cam.z,w/2,w/6,0,0,7);ctx.fill()}
+function shadow(cx,cy,w,a){/* 貼地影封頂：唔跟物件圖闊放大，中央多影疊埋都唔會變巨黑橢圓 */
+ const z=isFinite(cam.z)?Math.max(.2,Math.min(1.9,cam.z)):.8;
+ if(!isFinite(cx)||!isFinite(cy)||!isFinite(w))return;
+ const rx=Math.max(7*z,Math.min(w/2,38*z)),ry=rx/3.2;
+ const al=Math.min(a==null?.15:a,.17);
+ ctx.fillStyle='rgba(20,40,15,'+al+')';ctx.beginPath();
+ ctx.ellipse(cx,cy+4*z,rx,ry,0,0,7);ctx.fill()}
 function drawObj(k,x,y,alpha,scale){const im=imgs[k];if(!im||!im.complete||!im.width)return;
  const[cx,cy]=iso(x+.5,y+.5);const w=(im.width>300?215:150)*cam.z*(scale||1),h=w*im.height/im.width;
  ctx.save();ctx.globalAlpha=alpha==null?1:alpha;shadow(cx,cy,w*.62);
