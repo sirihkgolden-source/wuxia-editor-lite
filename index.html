@@ -70,7 +70,8 @@ const imgs={};let loaded=0;const total=Object.keys(ASSETS).length;
 for(const k in ASSETS){const i=new Image();i.onload=i.onerror=()=>{loaded++;const p=Math.round(loaded/total*100);
  document.getElementById('loadFill').style.width=p+'%';document.getElementById('loadPct').textContent='載入素材中… '+p+'%';
  if(loaded>=total){const L=document.getElementById('load');L.style.opacity=0;setTimeout(()=>L.remove(),550);draw()}};
- i.src=ASSETS[k];imgs[k]=i}
+ i.src=ASSETS[k];imgs[k]=i;
+ if(k.indexOf('doll:')===0){const dd=+k.slice(5);i.addEventListener('load',()=>{for(let r=0;r<8;r++)for(let f=0;f<4;f++)dollCell(dd,r,f)})}}
 setTimeout(()=>{const L=document.getElementById('load');if(L){L.style.opacity=0;setTimeout(()=>L.remove(),550)}},6000);/* 載入層保險：素材卡住都唔會留低黑橢圓遮圖 */
 if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
 const W=20,H=20,TW=96,TH=48;
@@ -87,9 +88,9 @@ function demo(){const m={ground:{},objects:[],npcs:[],spawn:{x:10,y:12}};
   {k:K(15),x:9,y:9},{k:K(15),x:11,y:9},{k:K(15),x:9,y:12},{k:K(15),x:11,y:12},
   {k:K(6),x:9,y:5},{k:K(6),x:11,y:5},{k:K(7),x:8,y:14},{k:K(24),x:12,y:7},{k:K(24),x:7,y:12},
   {k:K(12),x:15,y:13},{k:K(13),x:5,y:16},{k:K(18),x:13,y:8},{k:K(17),x:12,y:14},{k:K(3),x:11,y:7}];
- m.npcs=[{d:1,x:12,y:10,name:'師姐',line:'師姐：呢度係精簡版編輯器，砌好撳「試玩」行吓啦。'},
-  {d:2,x:8,y:11,name:'村民',line:'村民：歡迎嚟到青石渡，東邊水榭最靚。'},
-  {d:7,x:15,y:11,name:'女俠',line:'女俠：山洞口喺西北面，唔好亂入。'}];
+ m.npcs=[{d:1,dir:1,x:12,y:10,name:'師姐',line:'師姐：呢度係精簡版編輯器，砌好撳「試玩」行吓啦。'},
+  {d:2,dir:7,x:8,y:11,name:'村民',line:'村民：歡迎嚟到青石渡，東邊水榭最靚。'},
+  {d:7,dir:2,x:15,y:11,name:'女俠',line:'女俠：山洞口喺西北面，唔好亂入。'}];
  return m}
 function load(){try{const m=JSON.parse(localStorage.getItem('wuxia-lite-map'));return m&&m.objects?m:null}catch(e){return null}}
 let mode='obj',sel=CATALOG[0].k,selTile='tile:stone_road',selDoll=0,playing=false,soundOn=true;
@@ -145,7 +146,9 @@ function dollCell(d,dir,fr){const key=d+'/'+dir+'/'+fr;if(dollCells[key])return 
  const c=document.createElement('canvas');c.width=c.height=128;
  c.getContext('2d').drawImage(im,fr*128,dir*128,128,128,0,0,128,128);
  return dollCells[key]=c}
-function drawDoll(d,dir,fr,x,y,label){const cell=dollCell(d,dir,fr);const[cx,cy]=iso(x+.5,y+.5);
+const lastCell={};
+function drawDoll(d,dir,fr,x,y,label){let cell=dollCell(d,dir,fr);
+ if(cell)lastCell[d]=cell;else cell=lastCell[d]; /* 未載齊照畫上一格，唔閃唔消失 */const[cx,cy]=iso(x+.5,y+.5);
  shadow(cx,cy,40*cam.z,.20);
  /* 腳底喺128格第125行：68px顯示時腳底=頂+66.4，頂放cy-62.4令腳底貼cy+4影中心，唔浮空 */
  if(cell)ctx.drawImage(cell,cx-34*cam.z,cy-62.4*cam.z,68*cam.z,68*cam.z);
@@ -187,7 +190,7 @@ function draw(){const d=Math.min(2,devicePixelRatio||1);ctx.setTransform(d,0,0,d
     if(age<.55)s*=1+.07*Math.sin(age/.55*Math.PI)}
    drawObj(e.k,e.x,e.y,1,s)}
   else if(e.t==='h')drawDoll(0,hero.dir,path.length?Math.floor(frame)%4:0,hero.x,hero.y,'阿青');
-  else drawDoll(e.d||0,0,0,e.x,e.y,e.name)}
+  else drawDoll(e.d||0,e.dir||0,0,e.x,e.y,e.name)}
  pops=pops.filter(p=>now-p.t<240);
  for(const r of ripples){const a=1-(now-r.t)/600;if(a<=0)continue;
   const[cx,cy]=iso(r.x+.5,r.y+.5);ctx.strokeStyle='rgba(255,213,79,'+a+')';ctx.lineWidth=2.5;
@@ -268,9 +271,14 @@ function bfs(sx,sy,tx,ty){const q=[[sx,sy]],prev={};prev[sx+','+sy]=null;
 function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;waterT+=dt;
  if(playing&&hero&&path.length){const pf=Math.floor(frame);frame+=dt*7;
   if(Math.floor(frame)!==pf&&[1,3].includes(Math.floor(frame)%4))footstep();const[tx,ty]=path[0],dx=tx-hero.x,dy=ty-hero.y,d=Math.hypot(dx,dy);
+  /* 8方向按畫面移動向量定：圖集行序 南/西南/西/西北/北/東北/東/東南。
+     等角投影 +x=東南、+y=西南，舊表用世界向量配行序偏咗一格(45°)。 */
+  const sx=(dx-dy)*TW/2,sy=(dx+dy)*TH/2;
   const dirs=[[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1],[1,0],[1,1]];
-  let best=0,bv=-9;dirs.forEach((v,i)=>{const s=(v[0]*dx+v[1]*dy)/(Math.hypot(v[0],v[1])*d||1);
-   if(s>bv){bv=s;best=i}});hero.dir=best;
+  let best=0,bv=-9;dirs.forEach((v,i)=>{const sc=(v[0]*sx+v[1]*sy)/(Math.hypot(v[0],v[1])*Math.hypot(sx,sy)||1);
+   if(sc>bv){bv=sc;best=i}});
+  if(best!==hero.dir){hero.dir=best;
+   hud.textContent='🎮 試玩中：向'+['南','西南','西','西北','北','東北','東','東南'][best]+'行'}
   const step=dt*3.4;
   if(d<=step){hero.x=tx;hero.y=ty;path.shift();if(!path.length)sfx(560,.05,.03)}
   else{hero.x+=dx/d*step;hero.y+=dy/d*step}
@@ -325,7 +333,7 @@ function endPointer(e,cancelled){const p=toLocal(e);pointers.delete(e.pointerId)
  else if(mode==='tile'){if(selTile==='grass')delete map.ground[g.x+','+g.y];
   else map.ground[g.x+','+g.y]=selTile;sfx(460,.06)}
  else if(mode==='npc'){map.npcs=map.npcs.filter(n=>!(n.x===g.x&&n.y===g.y));
-  map.npcs.push({d:selDoll,x:g.x,y:g.y,name:NAMES[selDoll],
+  map.npcs.push({d:selDoll,dir:Math.floor(Math.random()*8),x:g.x,y:g.y,name:NAMES[selDoll],
    line:NAMES[selDoll]+'：'+LINES[Math.floor(Math.random()*LINES.length)]});
   pops.push({x:g.x,y:g.y,t:performance.now()});sfx(620,.07)}
  else{map.objects=map.objects.filter(o=>!(o.x===g.x&&o.y===g.y));
