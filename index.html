@@ -6,7 +6,7 @@
 #bar{display:flex;gap:6px;padding:8px;background:#2a1f14;flex-wrap:wrap;align-items:center}
 #bar b{margin-right:4px}button{background:#4a3520;color:#f3e9d2;border:1px solid #8a6a3f;border-radius:10px;padding:9px 12px;font-size:15px;cursor:pointer}
 button.on{background:#2e7d32;border-color:#7bc47f}button:active{transform:scale(.97)}
-#wrap{position:relative;flex:1;min-height:0}canvas{position:absolute;inset:0;touch-action:none}
+#wrap{position:relative;flex:1;min-height:0}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #pal{display:flex;gap:6px;overflow-x:auto;padding:7px;background:#241a10;height:56px;align-items:center}
 #pal button{white-space:nowrap;padding:7px 10px;font-size:14px}
 #msg{position:absolute;left:10px;bottom:10px;background:rgba(20,14,8,.88);padding:10px 14px;border-radius:12px;max-width:88%;display:none;font-size:16px;line-height:1.5}
@@ -36,7 +36,7 @@ function load(){try{return JSON.parse(localStorage.getItem('wuxia-lite-map'))}ca
 let mode='obj',sel=CATALOG[0].k,selTile='tile:stone_road',selDoll=0,playing=false;
 let cam={x:0,y:60,z:.75},undoStack=[];
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),wrap=document.getElementById('wrap');
-function resize(){cv.width=wrap.clientWidth*devicePixelRatio;cv.height=wrap.clientHeight*devicePixelRatio;draw()}
+function resize(){const d=Math.min(2,devicePixelRatio||1);cv.width=Math.round(wrap.clientWidth*d);cv.height=Math.round(wrap.clientHeight*d);cv.style.width=wrap.clientWidth+'px';cv.style.height=wrap.clientHeight+'px';draw()}
 addEventListener('resize',resize);
 const pal=document.getElementById('pal');
 function buildPal(){pal.innerHTML='';
@@ -46,10 +46,14 @@ function buildPal(){pal.innerHTML='';
  else pal.innerHTML='<span>撳物件/NPC/地面刪除</span>'}
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));buildPal()});
 function iso(x,y){return[(x-y)*TW/2*cam.z+cam.x+wrap.clientWidth/2,(x+y)*TH/2*cam.z+cam.y]}
-function uniso(px,py){const a=(px-cam.x-wrap.clientWidth/2)/(TW/2*cam.z),b=(py-cam.y)/(TH/2*cam.z);return{x:Math.floor((a+b)/2),y:Math.floor((b-a)/2)}}
+function unisoF(px,py){const a=(px-cam.x-wrap.clientWidth/2)/(TW/2*cam.z),b=(py-cam.y)/(TH/2*cam.z);return{x:(a+b)/2,y:(b-a)/2}}
+function uniso(px,py){const f=unisoF(px,py);return{x:Math.floor(f.x),y:Math.floor(f.y)}}
+function toLocal(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*wrap.clientWidth/r.width,y:(e.clientY-r.top)*wrap.clientHeight/r.height}}
+function zoomAt(px,py,factor){const w=unisoF(px,py);cam.z=Math.max(.35,Math.min(1.8,cam.z*factor));cam.x=px-wrap.clientWidth/2-(w.x-w.y)*TW/2*cam.z;cam.y=py-(w.x+w.y)*TH/2*cam.z}
+let hover=null;
 function diamond(x,y,fill){const[cx,cy]=iso(x+.5,y+.5);ctx.beginPath();ctx.moveTo(cx,cy-TH/2*cam.z);ctx.lineTo(cx+TW/2*cam.z,cy);ctx.lineTo(cx,cy+TH/2*cam.z);ctx.lineTo(cx-TW/2*cam.z,cy);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='rgba(0,0,0,.12)';ctx.stroke()}
 let hero=null,path=[],frame=0,lastT=0;
-function draw(){ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);ctx.fillStyle='#5d8f4e';ctx.fillRect(0,0,wrap.clientWidth,wrap.clientHeight);
+function draw(){ctx.setTransform(Math.min(2,devicePixelRatio||1),0,0,Math.min(2,devicePixelRatio||1),0,0);ctx.fillStyle='#5d8f4e';ctx.fillRect(0,0,wrap.clientWidth,wrap.clientHeight);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const g=map.ground[x+','+y];
   if(g&&imgs[g]&&imgs[g].complete){const[cx,cy]=iso(x+.5,y+.5);ctx.drawImage(imgs[g],cx-TW/2*cam.z,cy-TH/2*cam.z,TW*cam.z,TH*cam.z)}
   else diamond(x,y,(x+y)%2?'#6aa357':'#639a50')}
@@ -62,7 +66,7 @@ function draw(){ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);ctx.
    if(im&&im.complete)ctx.drawImage(im,fr*128,dir*128,128,128,cx-34*cam.z,cy-78*cam.z,68*cam.z,68*cam.z);
    ctx.font=`${13*cam.z+3}px sans-serif`;ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,.55)';
    const label=e.t==='h'?'阿青':e.name;const tw=ctx.measureText(label).width+10;ctx.fillRect(cx-tw/2,cy-96*cam.z,tw,18);ctx.fillStyle='#fff';ctx.fillText(label,cx,cy-82*cam.z)}}
- if(!playing){const[cx,cy]=iso(map.spawn.x+.5,map.spawn.y+.5);ctx.fillStyle='#ffd54f';ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();ctx.fillStyle='#333';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('出生',cx,cy-10)}}
+ if(!playing){const[cx,cy]=iso(map.spawn.x+.5,map.spawn.y+.5);ctx.fillStyle='#ffd54f';ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();ctx.fillStyle='#333';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText('出生',cx,cy-10)} if(hover&&hover.x>=0&&hover.y>=0&&hover.x<W&&hover.y<H){const[cx,cy]=iso(hover.x+.5,hover.y+.5);ctx.beginPath();ctx.moveTo(cx,cy-TH/2*cam.z);ctx.lineTo(cx+TW/2*cam.z,cy);ctx.lineTo(cx,cy+TH/2*cam.z);ctx.lineTo(cx-TW/2*cam.z,cy);ctx.closePath();ctx.strokeStyle='#ffd54f';ctx.lineWidth=2;ctx.stroke()}}
 function snapshot(){undoStack.push(JSON.stringify(map));if(undoStack.length>40)undoStack.shift()}
 document.getElementById('undo').onclick=()=>{if(undoStack.length){map=JSON.parse(undoStack.pop());draw()}};
 document.getElementById('save').onclick=()=>{try{localStorage.setItem('wuxia-lite-map',JSON.stringify(map));show('已存檔到本機瀏覽器。')}catch(e){show('存檔失敗：'+e.message)}};
@@ -85,13 +89,22 @@ function tick(t){requestAnimationFrame(tick);const dt=Math.min(.05,(t-lastT)/100
   let best=0,bv=-9;dirs.forEach((v,i)=>{const s=(v[0]*dx+v[1]*dy)/(Math.hypot(...v)*d||1);if(s>bv){bv=s;best=i}});hero.dir=best;
   const step=dt*3.2;if(d<=step){hero.x=tx;hero.y=ty;path.shift()}else{hero.x+=dx/d*step;hero.y+=dy/d*step}draw()}}
 requestAnimationFrame(tick);
-let drag=null,pinch=null;
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,moved:false}});
-cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
- if(Math.abs(e.clientX-drag.sx||0)>6||Math.abs(dx)>6){} 
- if(Math.hypot(dx,dy)>4){drag.moved=true;cam.x+=dx;cam.y+=dy;drag.x=e.clientX;drag.y=e.clientY;draw()}});
-cv.addEventListener('pointerup',e=>{const wasDrag=drag&&drag.moved;drag=null;if(wasDrag)return;
- const r=cv.getBoundingClientRect(),g=uniso(e.clientX-r.left,e.clientY-r.top);
+let drag=null,pinch=null;const pointers=new Map();
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const p=toLocal(e);pointers.set(e.pointerId,p);
+ if(pointers.size===2){const[a,b]=[...pointers.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};drag=null}
+ else drag={x:p.x,y:p.y,sx:p.x,sy:p.y,moved:false}});
+cv.addEventListener('pointermove',e=>{const p=toLocal(e);hover=uniso(p.x,p.y);
+ if(pointers.has(e.pointerId))pointers.set(e.pointerId,p);
+ if(pointers.size===2&&pinch){const[a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  cam.x+=mx-pinch.mx;cam.y+=my-pinch.my;if(pinch.d>0)zoomAt(mx,my,d/pinch.d);pinch={d,mx,my};draw();return}
+ if(!drag){draw();return}
+ if(Math.hypot(p.x-drag.sx,p.y-drag.sy)>4)drag.moved=true;
+ if(drag.moved){cam.x+=p.x-drag.x;cam.y+=p.y-drag.y;draw()}
+ drag.x=p.x;drag.y=p.y});
+function endPointer(e,cancelled){const p=toLocal(e);pointers.delete(e.pointerId);
+ if(pointers.size<2)pinch=null;
+ const wasDrag=!drag||drag.moved;drag=null;if(cancelled||wasDrag)return;
+ const g=uniso(p.x,p.y);
  if(g.x<0||g.y<0||g.x>=W||g.y>=H)return;
  if(playing){const npc=map.npcs.find(n=>Math.abs(n.x-g.x)<=0&&Math.abs(n.y-g.y)<=0);
   if(npc){show(npc.line);const p=bfs(Math.round(hero.x),Math.round(hero.y),npc.x+(npc.x<W-1?1:-1),npc.y);if(p.length)path=p;return}
@@ -103,12 +116,10 @@ cv.addEventListener('pointerup',e=>{const wasDrag=drag&&drag.moved;drag=null;if(
   map.npcs.push({d:selDoll,x:g.x,y:g.y,name:'村民'+(map.npcs.length+1),line:'村民：江湖路遠，保重。'})}
  else if(mode==='erase'){map.objects=map.objects.filter(o=>!(o.x===g.x&&o.y===g.y));
   map.npcs=map.npcs.filter(n=>!(n.x===g.x&&n.y===g.y));delete map.ground[g.x+','+g.y]}
- draw()});
-cv.addEventListener('wheel',e=>{e.preventDefault();cam.z=Math.max(.35,Math.min(1.8,cam.z*(e.deltaY<0?1.1:.9)));draw()},{passive:false});
-let touches={};
-cv.addEventListener('touchmove',e=>{if(e.touches.length===2){e.preventDefault();
- const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
- if(pinch)cam.z=Math.max(.35,Math.min(1.8,cam.z*d/pinch));pinch=d;draw()}},{passive:false});
-cv.addEventListener('touchend',()=>pinch=null);
+ draw()}
+cv.addEventListener('pointerup',e=>endPointer(e,false));
+cv.addEventListener('pointercancel',e=>endPointer(e,true));
+cv.addEventListener('pointerleave',()=>{hover=null;draw()});
+cv.addEventListener('wheel',e=>{e.preventDefault();const p=toLocal(e);zoomAt(p.x,p.y,e.deltaY<0?1.1:.9);hover=uniso(p.x,p.y);draw()},{passive:false});
 buildPal();resize();setTimeout(draw,300);setTimeout(draw,1200);
 </script></body></html>
