@@ -105,8 +105,8 @@ function card(imgHTML,name,on,fn){const b=document.createElement('button');b.cla
 function buildPal(){pal.innerHTML='';
  if(mode==='obj')CATALOG.forEach(o=>card('<img src="'+ASSETS[o.k]+'" alt="">',o.n,o.k===sel,()=>sel=o.k));
  else if(mode==='tile')Object.keys(TILE_NAMES).forEach(k=>card(k==='grass'
-   ?'<img src="'+ASSETS['tile:dirt']+'" style="filter:hue-rotate(70deg) saturate(1.4)" alt="">'
-   :'<img src="'+ASSETS[k]+'" alt="">',TILE_NAMES[k],k===selTile,()=>selTile=k));
+    ?'<img src="'+ASSETS['tile:dirt']+'" style="filter:hue-rotate(70deg) saturate(1.4);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)" alt="">'
+   :'<img src="'+ASSETS[k]+'" style="clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)" alt="">',TILE_NAMES[k],k===selTile,()=>selTile=k));
  else if(mode==='npc')for(let i=0;i<8;i++)card('<div class="doll" style="background-image:url('+ASSETS['doll:'+i]+')"></div>',NAMES[i],i===selDoll,()=>selDoll=i);
  else pal.innerHTML='<span class="palhint">🧹 撳物件／人物／地面即刪除（復原可退）</span>';
  const on=pal.querySelector('.on');if(on)on.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})}
@@ -161,8 +161,14 @@ function draw(){const d=Math.min(2,devicePixelRatio||1);ctx.setTransform(d,0,0,d
  const g=ctx.createLinearGradient(0,0,0,wrap.clientHeight);g.addColorStop(0,'#6d9c52');g.addColorStop(1,'#4c7a3d');
  ctx.fillStyle=g;ctx.fillRect(0,0,wrap.clientWidth,wrap.clientHeight);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=map.ground[x+','+y];
-  if(t&&imgs[t]&&imgs[t].complete&&imgs[t].width){const[cx,cy]=iso(x+.5,y+.5);
-   ctx.drawImage(imgs[t],cx-TW/2*cam.z,cy-TH/2*cam.z,TW*cam.z,TH*cam.z);
+  if(t&&imgs[t]&&imgs[t].complete&&imgs[t].width){
+   /* 地磚係方形紋理，唔可當矩形畫（會鋸齒矩形）。等角變換：紋理正方形兩邊
+      分別貼菱形格右上邊同左上邊，裁菱形，鄰格共邊、邊接邊無鋸齒無縫。 */
+   const[tx,ty]=iso(x,y);
+   ctx.save();diamondPath(x,y,1.02);ctx.clip();
+   ctx.transform(TW/2*cam.z,TH/2*cam.z,-TW/2*cam.z,TH/2*cam.z,tx,ty);
+   ctx.drawImage(imgs[t],-.02,-.02,1.04,1.04);ctx.restore();
+   diamondPath(x,y,1);ctx.strokeStyle='rgba(0,0,0,.10)';ctx.lineWidth=1;ctx.stroke();
    if(t==='tile:water'){ctx.fillStyle='rgba(255,255,255,'+(.05+.05*Math.sin(waterT*2+x+y))+')';
     diamondPath(x,y,.92);ctx.fill()}}
   else{diamondPath(x,y,1);ctx.fillStyle=(x+y)%2?'#679c4e':'#5f9247';ctx.fill();
