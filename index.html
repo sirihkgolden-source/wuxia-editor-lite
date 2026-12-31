@@ -25,7 +25,9 @@ button:disabled{opacity:.38;cursor:default}
 .palhint{align-self:center;font-size:14px;opacity:.9;padding:0 6px;white-space:nowrap}
 #wrap{position:relative;flex:1;min-height:0;background:#4c7a3d}
 canvas{position:absolute;inset:0;display:block;touch-action:none}
-#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(20,30,10,.26) 100%),linear-gradient(180deg,rgba(255,240,200,.07),transparent 22%)}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 75% at 50% 50%,transparent 72%,rgba(20,30,10,.32) 100%),linear-gradient(180deg,rgba(255,240,200,.07),transparent 22%)}
+/* 直向視窗：暗角再退後，只壓四角，中央同四邊中段全透明，唔形成黑橢圓遮地圖 */
+@media(max-aspect-ratio:3/4){#vig{background:radial-gradient(ellipse 84% 78% at 50% 50%,transparent 74%,rgba(20,30,10,.26) 100%),linear-gradient(180deg,rgba(255,240,200,.06),transparent 20%)}}
 #hud{position:absolute;top:10px;left:10px;background:linear-gradient(180deg,rgba(43,30,16,.9),rgba(26,18,8,.88));box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,233,184,.2);border:1px solid var(--line);border-radius:12px;padding:7px 12px;font-size:13px;pointer-events:none;backdrop-filter:blur(3px)}
 #zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 #zoom button{width:44px;height:44px;padding:0;font-size:19px;border-radius:50%;background:rgba(36,26,16,.88)}
@@ -36,7 +38,8 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
 #dlgText{font-size:17px;line-height:1.65;min-height:28px}
 #dlgNext{text-align:right;font-size:12px;color:var(--gold);animation:bob 1s infinite alternate}
 @keyframes bob{from{opacity:.4}to{opacity:1}}
-#load{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 38%,#3d5a2a,#16240f 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;transition:opacity .5s}
+#load{position:absolute;inset:0;background:linear-gradient(180deg,#2c4420,#16240f 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9;transition:opacity .45s,visibility .45s}
+#load.done{opacity:0;visibility:hidden;pointer-events:none}
 #load h1{margin:0;font-size:34px;letter-spacing:8px;color:#ffe9b8;text-shadow:0 3px 14px rgba(0,0,0,.6)}
 #load p{margin:0;letter-spacing:5px;color:var(--gold);font-size:13px}
 #loadBar{width:min(300px,72vw);height:10px;border:1px solid var(--gold);border-radius:99px;overflow:hidden;background:rgba(0,0,0,.4)}
@@ -67,12 +70,15 @@ const TILE_NAMES={'tile:stone_road':'石板路','tile:dirt':'泥路','tile:water
 const NAMES=['阿青','師姐','村民','俠客','姑娘','老者','少年','女俠'];
 const LINES=['江湖路遠，保重。','呢度風景唔錯，慢慢行。','聽講山洞入面有寶物…','砌好張圖，記得撳試玩行吓。','青山不改，綠水長流。'];
 const imgs={};let loaded=0;const total=Object.keys(ASSETS).length;
+function hideLoad(){const L=document.getElementById('load');if(!L||L.classList.contains('done'))return;
+ L.classList.add('done');setTimeout(()=>L.remove(),500)}
 for(const k in ASSETS){const i=new Image();i.onload=i.onerror=()=>{loaded++;const p=Math.round(loaded/total*100);
- document.getElementById('loadFill').style.width=p+'%';document.getElementById('loadPct').textContent='載入素材中… '+p+'%';
- if(loaded>=total){const L=document.getElementById('load');L.style.opacity=0;setTimeout(()=>L.remove(),550);draw()}};
+ const lf=document.getElementById('loadFill'),lp=document.getElementById('loadPct');
+ if(lf)lf.style.width=p+'%';if(lp)lp.textContent='載入素材中… '+p+'%';
+ if(loaded>=total){hideLoad();draw()}};
  i.src=ASSETS[k];imgs[k]=i;
  if(k.indexOf('doll:')===0){const dd=+k.slice(5);i.addEventListener('load',()=>{for(let r=0;r<8;r++)for(let f=0;f<4;f++)dollCell(dd,r,f)})}}
-setTimeout(()=>{const L=document.getElementById('load');if(L){L.style.opacity=0;setTimeout(()=>L.remove(),550)}},6000);/* 載入層保險：素材卡住都唔會留低黑橢圓遮圖 */
+setTimeout(hideLoad,4000);/* 載入層保險：素材卡住都唔會留低轉場層遮圖，淡出即刻穿透 */
 if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
 const W=20,H=20,TW=96,TH=48;
 let map=load()||demo();
@@ -137,8 +143,8 @@ function speck(x,y){let h=(x*374761393+y*668265263)%97;ctx.fillStyle='rgba(255,2
 function shadow(cx,cy,w,a){/* 貼地影封頂：唔跟物件圖闊放大，中央多影疊埋都唔會變巨黑橢圓 */
  const z=isFinite(cam.z)?Math.max(.2,Math.min(1.9,cam.z)):.8;
  if(!isFinite(cx)||!isFinite(cy)||!isFinite(w))return;
- const rx=Math.max(7*z,Math.min(w/2,38*z)),ry=rx/3.2;
- const al=Math.min(a==null?.15:a,.17);
+ const rx=Math.max(7*z,Math.min(w/2,30*z)),ry=rx/3.2;
+ const al=Math.min(a==null?.12:a,.13);
  ctx.fillStyle='rgba(20,40,15,'+al+')';ctx.beginPath();
  ctx.ellipse(cx,cy+4*z,rx,ry,0,0,7);ctx.fill()}
 /* 物件按格仔定寬（單位=格，TW=96）：建築約2.2格、傢俬0.6-1.1格、人物68px約0.7格高，
