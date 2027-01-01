@@ -88,6 +88,39 @@ body:not(.playing) #hud{display:none}
 @media(min-width:760px){#dock{left:50%;right:auto;transform:translateX(-50%);width:min(860px,100vw);border-radius:18px 18px 0 0;border-left:2px solid var(--gold);border-right:2px solid var(--gold)}#status{left:50%;right:auto;transform:translateX(-50%);width:min(860px,calc(100vw - 16px))}#selbar{left:50%;right:auto;transform:translateX(-50%);width:min(860px,calc(100vw - 16px))}}
 @media(max-width:430px){.brand small{display:none}.brand b{font-size:14px;letter-spacing:1px}#menuBtn .mt{display:none}}
 @media(max-height:500px){.card{width:72px}.card img{width:48px;height:36px}.card .doll{width:38px;height:38px}#search{height:38px}.chip{min-height:38px}#tabs button{padding:6px 2px}#status{bottom:calc(176px + env(safe-area-inset-bottom))}#selbar{bottom:calc(228px + env(safe-area-inset-bottom))}body.pal-closed #status{bottom:calc(66px + env(safe-area-inset-bottom))}}
+
+/* 橫屏矮屏：工具去右側直列，地圖拎返全部高度；直屏佈局不變 */
+@media(orientation:landscape) and (max-height:620px){
+ #bar{top:6px;left:6px;right:auto;padding:4px;gap:4px;border:1px solid var(--gold);border-radius:14px}
+ .brand{display:none}
+ #bar button{min-height:44px;padding:6px 10px}
+ #dock{left:auto;right:6px;top:6px;bottom:6px;transform:none;width:auto;display:flex;gap:6px;padding:6px;border:1px solid var(--gold);border-radius:16px}
+ #tabs{flex-direction:column;width:60px;flex:none}
+ #tabs button{flex:1;min-height:44px;padding:6px 2px;font-size:15px}
+ #collapse{flex:0 0 48px!important;font-size:0}
+ #collapse::after{content:'›';font-size:24px;line-height:1}
+ body.pal-closed #collapse::after{content:'‹'}
+ #palWrap{width:180px;max-height:none!important;display:flex;flex-direction:column;min-height:0;transition:width .25s ease,opacity .2s ease}
+ body.pal-closed #palWrap{width:0;max-height:none!important;opacity:0;pointer-events:none}
+ #palTools{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible;padding:0 0 6px}
+ #search{grid-column:1/-1;width:100%;height:44px}
+ .chip{min-height:44px;min-width:0;padding:6px 0;font-size:13px}
+ #pal{flex:1;min-height:0;flex-wrap:wrap;align-content:flex-start;overflow-x:hidden;overflow-y:auto;padding:2px;scroll-snap-type:y proximity;touch-action:pan-y}
+ .card{width:calc(50% - 4px);min-height:76px}
+ .card img{width:52px;height:40px}
+ .card .doll{width:42px;height:42px}
+ .palhint{white-space:normal;line-height:1.5}
+ #status{left:6px;right:auto;bottom:6px;transform:none;width:auto;max-width:min(440px,calc(100vw - 334px));padding:3px 4px 3px 12px;font-size:13px}
+ body.pal-closed #status{bottom:6px;max-width:min(520px,calc(100vw - 160px))}
+ #cancelSel{min-height:44px;padding:4px 12px}
+ #selbar{left:6px;right:auto;bottom:62px;transform:none;width:min(440px,calc(100vw - 334px))}
+ body.pal-closed #selbar{bottom:62px}
+ #zoom{left:6px;right:auto;top:64px}
+ #hud{top:64px}
+ #toast{left:calc((100vw - 264px)/2);bottom:66px}
+ .sheet{align-items:center}
+ .sheetBox{border-radius:20px;max-height:calc(100dvh - 20px);overflow-y:auto;padding:14px 16px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <div id="wrap"><canvas id="c"></canvas></div>
@@ -122,7 +155,7 @@ body:not(.playing) #hud{display:none}
 <div class="sheet" id="confirmSheet"><div class="sheetBox"><h2 id="cfTitle"></h2><p id="cfText"></p>
  <div class="row"><button id="cfNo">取消</button><button id="cfYes" class="danger">確定</button></div></div></div>
 <div class="sheet" id="onboard"><div class="sheetBox"><h2>點樣砌地圖？3 步就得</h2>
- <p>1️⃣ 喺下面揀「物件／鋪地／人物」，再揀素材。<br>2️⃣ 撳地圖就放低，可以連續放，唔使重揀；鋪地同刪除可以拖住畫。<br>3️⃣ 撳已有物件可以移動、複製、刪除；砌好撳右上「▶ 試玩」行吓。拖動地圖平移，雙指縮放。</p>
+ <p>1️⃣ 喺工具列揀「物件／鋪地／人物」，再揀素材。<br>2️⃣ 撳地圖就放低，可以連續放，唔使重揀；鋪地同刪除可以拖住畫。<br>3️⃣ 撳已有物件可以移動、複製、刪除；砌好撳「▶ 試玩」行吓。拖動地圖平移，雙指縮放。</p>
  <div class="row"><button id="obSkip">知道喇，開始砌</button></div></div></div>
 <div id="load"><h1>江湖</h1><p>地 圖 編 輯 器 ・ 精 簡 版</p><div id="loadBar"><div id="loadFill"></div></div><div id="loadPct">載入素材中…</div></div>
 <script>
@@ -175,7 +208,7 @@ function burst(x,y,col,n){if(REDUCED)return;const[cx,cy]=iso(x+.5,y+.5);
 const cv=document.getElementById('c'),ctx=cv.getContext('2d'),wrap=document.getElementById('wrap');
 function resize(){const d=Math.min(2,devicePixelRatio||1);cv.width=Math.round(wrap.clientWidth*d);cv.height=Math.round(wrap.clientHeight*d);
  cv.style.width=wrap.clientWidth+'px';cv.style.height=wrap.clientHeight+'px';draw()}
-addEventListener('resize',resize);
+let lastLand=innerWidth>innerHeight;addEventListener('resize',()=>{resize();const l=innerWidth>innerHeight;if(l!==lastLand){lastLand=l;fit()}});
 const pal=document.getElementById('pal'),palTools=document.getElementById('palTools');
 function card(imgHTML,name,on,fn,tag){const b=document.createElement('button');b.className='card'+(on?' on':'');
  b.innerHTML=imgHTML+(tag?'<small>'+tag+'</small>':'')+'<span>'+name+'</span>';
@@ -249,8 +282,10 @@ function uniso(px,py){const f=unisoF(px,py);return{x:Math.floor(f.x),y:Math.floo
 function toLocal(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*wrap.clientWidth/r.width,y:(e.clientY-r.top)*wrap.clientHeight/r.height}}
 function zoomAt(px,py,f){const w=unisoF(px,py);cam.z=Math.max(.35,Math.min(1.9,cam.z*f));
  cam.x=px-wrap.clientWidth/2-(w.x-w.y)*TW/2*cam.z;cam.y=py-(w.x+w.y)*TH/2*cam.z;draw()}
-function fit(){cam.z=Math.min(wrap.clientWidth/(W*TW*.62),wrap.clientHeight/(H*TH*.72),1);
- const[cx,cy]=iso(W/2,H/2);cam.x+=wrap.clientWidth/2-cx;cam.y+=wrap.clientHeight/2-cy;draw()}
+function fit(){const land=wrap.clientWidth>wrap.clientHeight&&wrap.clientHeight<=620&&!playing;
+ const vw=land?Math.max(280,wrap.clientWidth-(document.body.classList.contains('pal-closed')?92:264)):wrap.clientWidth;
+ cam.z=Math.min(vw/(W*TW*.62),wrap.clientHeight/(H*TH*.72),1);
+ const[cx,cy]=iso(W/2,H/2);cam.x+=vw/2-cx;cam.y+=wrap.clientHeight/2-cy;draw()}
 document.getElementById('zin').onclick=()=>zoomAt(wrap.clientWidth/2,wrap.clientHeight/2,1.2);
 document.getElementById('zout').onclick=()=>zoomAt(wrap.clientWidth/2,wrap.clientHeight/2,.83);
 document.getElementById('zfit').onclick=fit;
